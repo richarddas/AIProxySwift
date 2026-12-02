@@ -114,10 +114,21 @@ import Foundation
     }
 
     func stop() {
-        self.continuation?.finish()
-        self.continuation = nil
-        inputNode.removeTap(onBus: 0)
+        finishCapture()
+        #if os(watchOS)
+        // The reusable stop leaves the engine available for playback. Voice processing
+        // can only be changed once the engine is stopped.
+        guard !audioEngine.isRunning, inputNode.isVoiceProcessingEnabled else { return }
+        #endif
         try? inputNode.setVoiceProcessingEnabled(false)
+    }
+
+    func finishCapture() {
+        if let continuation = self.continuation {
+            continuation.finish()
+            self.continuation = nil
+            inputNode.removeTap(onBus: 0)
+        }
         microphonePCMSampleVendorCommon.audioConverter = nil
     }
 }

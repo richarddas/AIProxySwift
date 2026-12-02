@@ -42,6 +42,9 @@ import AVFoundation
     private var microphonePCMSampleVendor: MicrophonePCMSampleVendor? = nil
     private var audioPCMPlayer: AudioPCMPlayer? = nil
     private var pendingUTF8Byte: UInt8? = nil
+    #if os(watchOS)
+    private let watchEngineLifetime = WatchAudioEngineLifetime()
+    #endif
 
     public init(
         modes: [Mode],
@@ -111,7 +114,7 @@ import AVFoundation
         // If I call `prepare` and `start` in serial succession, then there is no playback on watchOS (sometimes).
         #if os(watchOS)
         Task {
-            try self.audioEngine.start()
+            try self.watchEngineLifetime.start { try self.audioEngine.start() }
         }
         #else
         try self.audioEngine.start()
@@ -130,10 +133,37 @@ import AVFoundation
         return try microphonePCMSampleVendor.start()
     }
 
+    /// Ends microphone streaming and interrupts playback. On watchOS, call
+    /// `stopAudioEngine()` when you are finished with the controller and its engine.
     public func stop() {
         self.microphonePCMSampleVendor?.stop()
         self.audioPCMPlayer?.interruptPlayback()
     }
+
+    #if os(watchOS)
+    /// Permanently ends capture and playback on this controller and stops its engine.
+    /// Call this before deactivating an audio session you own. Create a new controller
+    /// for the next session. Repeated calls have no effect, including after an error.
+    /// - Throws: The AVAudioInputNode error if disabling voice processing fails.
+    public func stopAudioEngine() throws {
+        let microphone = self.microphonePCMSampleVendor as? MicrophonePCMSampleVendorAE
+        let player = self.audioPCMPlayer
+        self.microphonePCMSampleVendor = nil
+        self.audioPCMPlayer = nil
+        self.pendingUTF8Byte = nil
+
+        try self.watchEngineLifetime.stop(
+            finishIO: {
+                microphone?.finishCapture()
+                player?.interruptPlayback()
+            },
+            engineIsRunning: self.audioEngine.isRunning,
+            stopEngine: { self.audioEngine.stop() },
+            voiceProcessingIsEnabled: microphone != nil && self.audioEngine.inputNode.isVoiceProcessingEnabled,
+            disableVoiceProcessing: { try self.audioEngine.inputNode.setVoiceProcessingEnabled(false) }
+        )
+    }
+    #endif
 
     public func playPCM16Audio(base64String: String) {
         guard self.modes.contains(.playback),
