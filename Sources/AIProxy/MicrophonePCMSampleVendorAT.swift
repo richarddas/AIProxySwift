@@ -40,7 +40,7 @@ nonisolated private let kEchoGuardBargeInHoldSeconds: TimeInterval = 1.0
 ///         }
 ///     }
 ///     // ... some time later ...
-///     microphoneVendor.stop()
+///     microphoneVendor.finishCapture()
 ///     ```
 ///
 ///
@@ -347,7 +347,10 @@ nonisolated private let kEchoGuardBargeInHoldSeconds: TimeInterval = 1.0
         }
     }
 
-    public func stop() {
+    // VoiceProcessingIO belongs to the audio unit disposed by finishCapture().
+    func disableVoiceProcessingIfNeeded() {}
+
+    func finishCapture() {
         self.continuation?.finish()
         self.continuation = nil
         if let au = self.audioUnit {

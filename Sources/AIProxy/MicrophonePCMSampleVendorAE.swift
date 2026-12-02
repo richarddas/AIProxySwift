@@ -26,7 +26,7 @@ import Foundation
 ///         }
 ///     }
 ///     // ... some time later ...
-///     microphoneVendor.stop()
+///     microphoneVendor.finishCapture()
 ///     ```
 ///
 /// References:
@@ -113,14 +113,10 @@ import Foundation
         }
     }
 
-    func stop() {
-        finishCapture()
-        #if os(watchOS)
-        // The reusable stop leaves the engine available for playback. Voice processing
-        // can only be changed once the engine is stopped.
-        guard !audioEngine.isRunning, inputNode.isVoiceProcessingEnabled else { return }
-        #endif
-        try? inputNode.setVoiceProcessingEnabled(false)
+    func disableVoiceProcessingIfNeeded() throws {
+        if inputNode.isVoiceProcessingEnabled {
+            try inputNode.setVoiceProcessingEnabled(false)
+        }
     }
 
     func finishCapture() {
