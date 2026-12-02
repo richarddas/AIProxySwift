@@ -26,7 +26,7 @@ import Foundation
 ///         }
 ///     }
 ///     // ... some time later ...
-///     microphoneVendor.stop()
+///     microphoneVendor.finishCapture()
 ///     ```
 ///
 /// References:
@@ -113,11 +113,18 @@ import Foundation
         }
     }
 
-    func stop() {
-        self.continuation?.finish()
-        self.continuation = nil
-        inputNode.removeTap(onBus: 0)
-        try? inputNode.setVoiceProcessingEnabled(false)
+    func disableVoiceProcessingIfNeeded() throws {
+        if inputNode.isVoiceProcessingEnabled {
+            try inputNode.setVoiceProcessingEnabled(false)
+        }
+    }
+
+    func finishCapture() {
+        if let continuation = self.continuation {
+            continuation.finish()
+            self.continuation = nil
+            inputNode.removeTap(onBus: 0)
+        }
         microphonePCMSampleVendorCommon.audioConverter = nil
     }
 }
