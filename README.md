@@ -1514,7 +1514,11 @@ final class RealtimeManager {
     }
 
     func stopConversation() {
-        self.audioController?.stop()
+        do {
+            try self.audioController?.stopAudioEngine()
+        } catch {
+            print("Could not disable audio voice processing: \(error)")
+        }
         self.realtimeSession?.disconnect()
         self.audioController = nil
         self.realtimeSession = nil
